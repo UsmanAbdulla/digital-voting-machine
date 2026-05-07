@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Voting Machine — EE-122 CEP</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #0f1629;
+    --border: #1e2d4a;
+    --accent: #00d4ff;
+    --accent2: #00ff88;
+    --accent3: #ff6b35;
+    --fault: #ff2d55;
+    --warn: #ffd60a;
+    --text: #c8d8f0;
+    --muted: #4a6080;
+    --c1: #4cc9f0;
+    --c2: #7b2fff;
+    --c3: #ff6b35;
+    --c4: #00ff88;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 30px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  header .course-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  header h1 {
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  header h1 span { color: var(--accent); }
+  header .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* STATUS BAR */
+  .status-bar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+  }
+  .status-pill .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent2);
+    box-shadow: 0 0 6px var(--accent2);
+    animation: blink 1.5s infinite;
+  }
+  .status-pill .dot.fault { background: var(--fault); box-shadow: 0 0 6px var(--fault); }
+  .status-pill .dot.warn { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+  .status-pill .dot.off { background: var(--muted); box-shadow: none; animation: none; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* MAIN GRID */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 20px;
+  }
+
+  /* PANELS */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .panel-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title::before {
+    content: '//';
+    color: var(--muted);
+  }
+
+  /* VOTER ID INPUT */
+  .voter-input-section { margin-bottom: 20px; }
+  .field-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .voter-id-display {
+    background: #060a12;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.4rem;
+    color: var(--accent2);
+    letter-spacing: 6px;
+    text-align: center;
+    min-height: 48px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .voter-id-display.valid { border-color: var(--accent2); box-shadow: 0 0 10px rgba(0,255,136,0.15); }
+  .voter-id-display.dup { border-color: var(--fault); color: var(--fault); box-shadow: 0 0 10px rgba(255,45,85,0.2); }
+  .voter-id-display.empty { color: var(--muted); letter-spacing: 2px; font-size: 0.9rem; }
+
+  /* KEYPAD */
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .key {
+    background: #060a12;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .key:hover { background: var(--border); color: var(--accent); border-color: var(--accent); }
+  .key:active { transform: scale(0.95); }
+  .key.clear { color: var(--fault); border-color: #2a1020; }
+  .key.clear:hover { background: rgba(255,45,85,0.1); border-color: var(--fault); }
+  .key.enter { color: var(--accent2); border-color: #0a2a1a; grid-column: span 3; }
+  .key.enter:hover { background: rgba(0,255,136,0.08); border-color: var(--accent2); }
+
+  /* VOTE BUTTONS */
+  .candidates-section { margin-top: 10px; }
+  .candidate-btn {
+    width: 100%;
+    background: #060a12;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all 0.2s;
+    font-family: 'Rajdhani', sans-serif;
+    text-align: left;
+  }
+  .candidate-btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(0,212,255,0.04); }
+  .candidate-btn:active:not(:disabled) { transform: scale(0.99); }
+  .candidate-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .candidate-btn .c-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+  .candidate-btn .c-info { flex: 1; }
+  .candidate-btn .c-name { font-size: 1rem; font-weight: 600; color: #fff; }
+  .candidate-btn .c-party { font-size: 0.8rem; color: var(--muted); font-family: 'Share Tech Mono', monospace; }
+  .candidate-btn .c-votes {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--accent);
+  }
+  .c1-btn .c-num { background: rgba(76,201,240,0.15); color: var(--c1); border: 1px solid rgba(76,201,240,0.3); }
+  .c2-btn .c-num { background: rgba(123,47,255,0.15); color: var(--c2); border: 1px solid rgba(123,47,255,0.3); }
+  .c3-btn .c-num { background: rgba(255,107,53,0.15); color: var(--c3); border: 1px solid rgba(255,107,53,0.3); }
+  .c4-btn .c-num { background: rgba(0,255,136,0.15); color: var(--c4); border: 1px solid rgba(0,255,136,0.3); }
+  .c1-btn:hover:not(:disabled) { border-color: var(--c1); }
+  .c2-btn:hover:not(:disabled) { border-color: var(--c2); }
+  .c3-btn:hover:not(:disabled) { border-color: var(--c3); }
+  .c4-btn:hover:not(:disabled) { border-color: var(--c4); }
+
+  /* RIGHT PANEL */
+  .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+  /* FAULT ALERT */
+  .fault-alert {
+    background: rgba(255,45,85,0.05);
+    border: 1px solid rgba(255,45,85,0.3);
+    border-radius: 8px;
+    padding: 16px 20px;
+    display: none;
+    align-items: center;
+    gap: 12px;
+  }
+  .fault-alert.show { display: flex; animation: fadeIn 0.3s; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+  .fault-led {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--fault);
+    box-shadow: 0 0 12px var(--fault), 0 0 24px rgba(255,45,85,0.4);
+    flex-shrink: 0;
+    animation: pulse 0.8s infinite;
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.3)} }
+  .fault-msg { font-family: 'Share Tech Mono', monospace; font-size: 12px; color: var(--fault); }
+  .fault-msg strong { display: block; font-size: 13px; margin-bottom: 2px; }
+
+  /* LOGIC CIRCUIT DISPLAY */
+  .logic-display {
+    background: #060a12;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+  .logic-display .logic-line { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .logic-display .sig { color: var(--accent2); min-width: 120px; }
+  .logic-display .val { 
+    padding: 1px 8px; border-radius: 3px; font-weight: bold;
+    transition: all 0.2s;
+  }
+  .val.high { background: rgba(0,255,136,0.15); color: var(--accent2); border: 1px solid rgba(0,255,136,0.3); }
+  .val.low { background: rgba(74,96,128,0.15); color: var(--muted); border: 1px solid rgba(74,96,128,0.2); }
+  .val.fault-val { background: rgba(255,45,85,0.15); color: var(--fault); border: 1px solid rgba(255,45,85,0.3); }
+  .logic-display .expr { color: #3a5070; }
+
+  /* VOTE TALLY */
+  .tally-bars { margin-top: 8px; }
+  .tally-row { margin-bottom: 12px; }
+  .tally-header { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 4px; }
+  .tally-name { font-weight: 600; }
+  .tally-count { font-family: 'Share Tech Mono', monospace; font-size: 0.85rem; color: var(--accent); }
+  .tally-bar-bg {
+    background: #060a12;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    height: 10px;
+    overflow: hidden;
+  }
+  .tally-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 0%;
+  }
+
+  /* SESSION LOG */
+  .session-log {
+    background: #060a12;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    max-height: 180px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .log-entry {
+    display: flex;
+    gap: 10px;
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(30,45,74,0.5);
+    animation: slideIn 0.2s;
+  }
+  @keyframes slideIn { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:translateX(0)} }
+  .log-time { color: var(--muted); min-width: 60px; }
+  .log-msg { color: var(--text); }
+  .log-entry.ok .log-msg { color: var(--accent2); }
+  .log-entry.fault .log-msg { color: var(--fault); }
+  .log-entry.warn .log-msg { color: var(--warn); }
+
+  /* TRUTH TABLE */
+  .truth-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+  }
+  .truth-table th {
+    background: rgba(0,212,255,0.05);
+    color: var(--accent);
+    padding: 6px 10px;
+    text-align: center;
+    border: 1px solid var(--border);
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  .truth-table td {
+    padding: 5px 10px;
+    text-align: center;
+    border: 1px solid rgba(30,45,74,0.6);
+    color: var(--muted);
+  }
+  .truth-table tr.active td { background: rgba(0,255,136,0.04); color: var(--accent2); }
+  .truth-table tr.fault-row td { background: rgba(255,45,85,0.04); color: var(--fault); }
+  .truth-table td.one { color: var(--accent2); font-weight: bold; }
+  .truth-table td.zero { color: var(--muted); }
+
+  /* BLOCK DIAGRAM */
+  .block-diagram { width: 100%; overflow-x: auto; }
+
+  /* CONTROLS */
+  .ctrl-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 16px;
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.05); }
+  .btn.danger { border-color: rgba(255,45,85,0.3); color: var(--fault); }
+  .btn.danger:hover { border-color: var(--fault); background: rgba(255,45,85,0.05); }
+  .btn.success { border-color: rgba(0,255,136,0.3); color: var(--accent2); }
+  .btn.success:hover { border-color: var(--accent2); background: rgba(0,255,136,0.05); }
+
+  /* TABS */
+  .tab-bar {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .tab {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 8px 16px;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+    margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* WINNER BANNER */
+  .winner-banner {
+    display: none;
+    background: linear-gradient(135deg, rgba(0,255,136,0.05), rgba(0,212,255,0.05));
+    border: 1px solid var(--accent2);
+    border-radius: 8px;
+    padding: 16px 20px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .winner-banner.show { display: block; animation: fadeIn 0.5s; }
+  .winner-banner .win-label { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--muted); letter-spacing: 2px; }
+  .winner-banner .win-name { font-size: 1.8rem; font-weight: 700; color: var(--accent2); margin: 4px 0; }
+  .winner-banner .win-votes { font-family: 'Share Tech Mono', monospace; font-size: 12px; color: var(--accent); }
+
+  /* VOTERS USED */
+  .voters-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .voter-cell {
+    height: 24px;
+    border-radius: 3px;
+    background: #060a12;
+    border: 1px solid var(--border);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    transition: all 0.3s;
+    cursor: default;
+    position: relative;
+  }
+  .voter-cell.used { background: rgba(0,255,136,0.08); border-color: rgba(0,255,136,0.3); color: var(--accent2); }
+  .voter-cell.dup { background: rgba(255,45,85,0.1); border-color: rgba(255,45,85,0.4); color: var(--fault); }
+
+  /* DECODER VIZ */
+  .decoder-viz {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+  }
+  .decoder-box {
+    background: rgba(0,212,255,0.05);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 4px;
+    padding: 6px 10px;
+    min-width: 80px;
+    text-align: center;
+    color: var(--accent);
+  }
+  .decoder-bits {
+    display: flex;
+    gap: 3px;
+  }
+  .bit {
+    width: 20px; height: 20px;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold;
+    font-size: 12px;
+    border: 1px solid;
+    transition: all 0.2s;
+  }
+  .bit.b1 { background: rgba(0,255,136,0.15); color: var(--accent2); border-color: rgba(0,255,136,0.4); }
+  .bit.b0 { background: #060a12; color: var(--muted); border-color: var(--border); }
+  .bit.bf { background: rgba(255,45,85,0.15); color: var(--fault); border-color: rgba(255,45,85,0.4); }
+
+  @media (max-width: 800px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="course-tag">EE-122 | Computer Architecture & Logic Design | Spring 2026</div>
+    <h1>Digital <span>Voting</span> Machine</h1>
+    <div class="subtitle">Complex Engineering Problem (CEP) // Combinational Logic Simulation with Fault Detection</div>
+  </header>
+
+  <div class="status-bar">
+    <div class="status-pill"><div class="dot" id="sys-dot"></div><span id="sys-status">SYSTEM READY</span></div>
+    <div class="status-pill"><div class="dot off" id="fault-dot"></div><span id="fault-status">FAULT: NONE</span></div>
+    <div class="status-pill"><div class="dot" style="background:var(--warn);box-shadow:0 0 6px var(--warn)"></div><span>VOTERS CAST: <span id="voter-count">0</span>/50</span></div>
+    <div class="status-pill"><div class="dot" style="background:var(--c2);box-shadow:0 0 6px var(--c2);animation:blink 1.5s infinite"></div><span>TOTAL VOTES: <span id="total-votes">0</span></span></div>
+  </div>
+
+  <div class="main-grid">
+    <!-- LEFT PANEL: INPUT -->
+    <div>
+      <div class="panel">
+        <div class="panel-title">Voter Authentication</div>
+        <div class="voter-input-section">
+          <div class="field-label">6-Bit Voter ID (Binary)</div>
+          <div class="voter-id-display empty" id="id-display">ENTER ID</div>
+          <div id="id-hint" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-top:6px;min-height:16px"></div>
+        </div>
+        <div class="keypad">
+          <button class="key" onclick="pressKey('0')">0</button>
+          <button class="key" onclick="pressKey('1')">1</button>
+          <button class="key" onclick="pressKey('X')" title="Random ID">RND</button>
+          <button class="key" onclick="pressKey('2')">2</button>
+          <button class="key" onclick="pressKey('3')">3</button>
+          <button class="key" onclick="pressKey('4')">4</button>
+          <button class="key" onclick="pressKey('5')">5</button>
+          <button class="key" onclick="pressKey('6')">6</button>
+          <button class="key" onclick="pressKey('7')">7</button>
+          <button class="key" onclick="pressKey('8')">8</button>
+          <button class="key" onclick="pressKey('9')">9</button>
+          <button class="key clear" onclick="pressKey('C')">CLR</button>
+          <button class="key enter" onclick="pressKey('E')">↵ AUTHENTICATE</button>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title">Cast Vote — Select Candidate</div>
+        <div class="candidates-section">
+          <button class="candidate-btn c1-btn" id="btn-c1" disabled onclick="castVote(0)">
+            <div class="c-num">C1</div>
+            <div class="c-info">
+              <div class="c-name">Ahmed Khan</div>
+              <div class="c-party">ENCODER: 00 → OUT_C1</div>
+            </div>
+            <div class="c-votes" id="votes-c1">0 votes</div>
+          </button>
+          <button class="candidate-btn c2-btn" id="btn-c2" disabled onclick="castVote(1)">
+            <div class="c-num">C2</div>
+            <div class="c-info">
+              <div class="c-name">Sara Malik</div>
+              <div class="c-party">ENCODER: 01 → OUT_C2</div>
+            </div>
+            <div class="c-votes" id="votes-c2">0 votes</div>
+          </button>
+          <button class="candidate-btn c3-btn" id="btn-c3" disabled onclick="castVote(2)">
+            <div class="c-num">C3</div>
+            <div class="c-info">
+              <div class="c-name">Zaid Hussain</div>
+              <div class="c-party">ENCODER: 10 → OUT_C3</div>
+            </div>
+            <div class="c-votes" id="votes-c3">0 votes</div>
+          </button>
+          <button class="candidate-btn c4-btn" id="btn-c4" disabled onclick="castVote(3)">
+            <div class="c-num">C4</div>
+            <div class="c-info">
+              <div class="c-name">Fatima Noor</div>
+              <div class="c-party">ENCODER: 11 → OUT_C4</div>
+            </div>
+            <div class="c-votes" id="votes-c4">0 votes</div>
+          </button>
+        </div>
+
+        <div style="margin-top:14px">
+          <div class="field-label">Fault Test — Multi-Press Simulation</div>
+          <div class="ctrl-row">
+            <button class="btn danger" onclick="testFault('multipress')">⚠ Multi-Press Fault</button>
+            <button class="btn danger" onclick="testFault('dupid')">⚠ Duplicate ID Fault</button>
+            <button class="btn danger" onclick="testFault('invalid')">⚠ Invalid ID Fault</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-col">
+      <!-- FAULT ALERT -->
+      <div class="fault-alert" id="fault-alert">
+        <div class="fault-led"></div>
+        <div class="fault-msg">
+          <strong id="fault-title">FAULT DETECTED</strong>
+          <span id="fault-desc">Channel isolated. Alert triggered.</span>
+        </div>
+        <button class="btn danger" style="margin-left:auto;padding:4px 12px;font-size:0.8rem" onclick="clearFault()">RESET</button>
+      </div>
+
+      <!-- WINNER BANNER -->
+      <div class="winner-banner" id="winner-banner">
+        <div class="win-label">ELECTION RESULT — WINNER</div>
+        <div class="win-name" id="win-name">—</div>
+        <div class="win-votes" id="win-votes"></div>
+      </div>
+
+      <!-- TABS -->
+      <div class="panel" style="flex:1">
+        <div class="tab-bar">
+          <button class="tab active" onclick="showTab('tally')">VOTE TALLY</button>
+          <button class="tab" onclick="showTab('logic')">LOGIC STATE</button>
+          <button class="tab" onclick="showTab('truth')">TRUTH TABLE</button>
+          <button class="tab" onclick="showTab('log')">SESSION LOG</button>
+          <button class="tab" onclick="showTab('voters')">VOTER MAP</button>
+        </div>
+
+        <!-- VOTE TALLY -->
+        <div class="tab-content active" id="tab-tally">
+          <div class="tally-bars" id="tally-bars"></div>
+          <div class="ctrl-row">
+            <button class="btn success" onclick="runAutoDemo()">▶ Auto Demo (10 Votes)</button>
+            <button class="btn" onclick="runFaultDemo()">⚡ Fault Demo</button>
+            <button class="btn danger" onclick="resetAll()">⟳ RESET ALL</button>
+          </div>
+        </div>
+
+        <!-- LOGIC STATE -->
+        <div class="tab-content" id="tab-logic">
+          <div style="margin-bottom:12px">
+            <div class="field-label" style="margin-bottom:8px">Current Signal States</div>
+            <div class="logic-display" id="logic-signals"></div>
+          </div>
+          <div>
+            <div class="field-label" style="margin-bottom:8px">Decoder Output — 2-to-4 Line</div>
+            <div class="decoder-viz" id="decoder-viz"></div>
+          </div>
+          <div style="margin-top:12px">
+            <div class="field-label" style="margin-bottom:8px">Logic Expressions</div>
+            <div class="logic-display" style="font-size:10px;line-height:2">
+              <div>FAULT_MULTI = V1·V2 + V1·V3 + V1·V4 + V2·V3 + V2·V4 + V3·V4</div>
+              <div>FAULT_DUP = ID[5:0] ∈ USED_IDs (comparator chain)</div>
+              <div>VALID = ID_AUTH · ¬FAULT_DUP · ¬FAULT_MULTI</div>
+              <div>OUT_C1 = VALID · ¬A · ¬B &nbsp; OUT_C2 = VALID · ¬A · B</div>
+              <div>OUT_C3 = VALID · A · ¬B &nbsp;&nbsp; OUT_C4 = VALID · A · B</div>
+              <div>ISOLATE = FAULT_DUP → Disable Channel(ID)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TRUTH TABLE -->
+        <div class="tab-content" id="tab-truth">
+          <div style="margin-bottom:8px">
+            <div class="field-label">Multi-Press Fault Detection — Vote Buttons V1-V4</div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="truth-table" id="truth-table">
+              <thead>
+                <tr>
+                  <th>V1</th><th>V2</th><th>V3</th><th>V4</th>
+                  <th>FAULT</th><th>VALID</th><th>ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="truth-body"></tbody>
+            </table>
+          </div>
+          <div style="margin-top:16px">
+            <div class="field-label">Encoder: 2-to-4 Decoder (A, B → Candidate)</div>
+            <table class="truth-table" style="margin-top:8px">
+              <thead>
+                <tr><th>A</th><th>B</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>SELECTED</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="zero">0</td><td class="zero">0</td><td class="one">1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td>Ahmed Khan</td></tr>
+                <tr><td class="zero">0</td><td class="one">1</td><td class="zero">0</td><td class="one">1</td><td class="zero">0</td><td class="zero">0</td><td>Sara Malik</td></tr>
+                <tr><td class="one">1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="one">1</td><td class="zero">0</td><td>Zaid Hussain</td></tr>
+                <tr><td class="one">1</td><td class="one">1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="one">1</td><td>Fatima Noor</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SESSION LOG -->
+        <div class="tab-content" id="tab-log">
+          <div class="session-log" id="session-log">
+            <div class="log-entry ok"><span class="log-time">00:00:00</span><span class="log-msg">System initialized. Ready for voting session.</span></div>
+          </div>
+          <div style="margin-top:8px;text-align:right">
+            <button class="btn" style="font-size:0.8rem;padding:4px 12px" onclick="clearLog()">Clear Log</button>
+          </div>
+        </div>
+
+        <!-- VOTER MAP -->
+        <div class="tab-content" id="tab-voters">
+          <div class="field-label" style="margin-bottom:8px">Voter ID Registry (50 slots) — Green = Voted, Red = Dup Attempt</div>
+          <div class="voters-grid" id="voters-grid"></div>
+          <div style="margin-top:12px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted)">
+            Comparator chain detects duplicate IDs. Once a voter ID is used, re-entry triggers FAULT_DUP and isolates the channel.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== STATE =====
+let state = {
+  inputBuffer: '',
+  authenticated: false,
+  currentVoterID: null,
+  usedIDs: new Set(),
+  dupAttempts: new Set(),
+  votes: [0, 0, 0, 0],
+  totalVoters: 0,
+  faultActive: false,
+  faultType: null,
+  sessionStart: Date.now(),
+  logEntries: [],
+  activeVoteButtons: [false, false, false, false],
+  lastDecoderState: { A: 0, B: 0 }
+};
+
+const CANDIDATES = [
+  { name: 'Ahmed Khan',   party: 'Party A', color: 'var(--c1)' },
+  { name: 'Sara Malik',   party: 'Party B', color: 'var(--c2)' },
+  { name: 'Zaid Hussain', party: 'Party C', color: 'var(--c3)' },
+  { name: 'Fatima Noor',  party: 'Party D', color: 'var(--c4)' }
+];
+
+// ===== INIT =====
+function init() {
+  buildTruthTable();
+  buildVoterGrid();
+  updateTallyBars();
+  updateLogicDisplay();
+  updateDecoderViz(0, 0, false);
+}
+
+// ===== KEYPAD =====
+function pressKey(k) {
+  if (k === 'C') { clearInput(); return; }
+  if (k === 'E') { authenticate(); return; }
+  if (k === 'X') { randomID(); return; }
+
+  // Accept decimal digits, convert to binary (pad to 6)
+  if (state.inputBuffer.length >= 6) return;
+  state.inputBuffer += k;
+  renderIDDisplay();
+}
+
+function clearInput() {
+  state.inputBuffer = '';
+  state.authenticated = false;
+  state.currentVoterID = null;
+  renderIDDisplay();
+  disableVoteButtons();
+  updateHint('');
+}
+
+function randomID() {
+  // Generate random 6-bit binary
+  const id = Math.floor(Math.random() * 64).toString(2).padStart(6, '0');
+  state.inputBuffer = id.split('').join(''); 
+  // Show as decimal
+  state.inputBuffer = parseInt(id, 2).toString();
+  renderIDDisplay();
+}
+
+function renderIDDisplay() {
+  const el = document.getElementById('id-display');
+  if (!state.inputBuffer) {
+    el.textContent = 'ENTER ID';
+    el.className = 'voter-id-display empty';
+    return;
+  }
+  // Convert decimal input to binary
+  const num = parseInt(state.inputBuffer);
+  if (num > 63) {
+    el.textContent = 'MAX: 63';
+    el.className = 'voter-id-display dup';
+    updateHint('⚠ Valid range: 0–63 (6-bit: 000000–111111)');
+    return;
+  }
+  const bin = num.toString(2).padStart(6, '0');
+  el.textContent = bin + ' (' + num + ')';
+  
+  if (state.usedIDs.has(num)) {
+    el.className = 'voter-id-display dup';
+    updateHint('⚠ ID already voted — duplicate detected');
+  } else {
+    el.className = 'voter-id-display valid';
+    updateHint('');
+  }
+}
+
+function updateHint(msg) {
+  document.getElementById('id-hint').textContent = msg;
+}
+
+// ===== AUTHENTICATION =====
+function authenticate() {
+  if (!state.inputBuffer) { addLog('warn', 'No voter ID entered'); return; }
+  const num = parseInt(state.inputBuffer);
+  if (isNaN(num) || num < 0 || num > 63) {
+    triggerFault('INVALID_ID', 'Invalid voter ID: ' + state.inputBuffer + '. Valid range: 000000–111111 (0–63)');
+    clearInput();
+    return;
+  }
+  
+  // Check duplicate
+  if (state.usedIDs.has(num)) {
+    state.dupAttempts.add(num);
+    const cell = document.getElementById('vcell-' + num);
+    if (cell) cell.className = 'voter-cell dup';
+    triggerFault('DUPLICATE_ID', 'Voter ID ' + num.toString(2).padStart(6,'0') + ' already used. Channel isolated.');
+    clearInput();
+    return;
+  }
+
+  // Check voter count
+  if (state.totalVoters >= 50) {
+    triggerFault('MAX_VOTERS', 'Maximum voter limit (50) reached. Session full.');
+    clearInput();
+    return;
+  }
+
+  // Success
+  state.currentVoterID = num;
+  state.authenticated = true;
+  addLog('ok', 'Voter ID ' + num.toString(2).padStart(6,'0') + ' authenticated. Select candidate.');
+  enableVoteButtons();
+  clearFaultSilent();
+  updateStatusBar();
+}
+
+// ===== VOTE CASTING =====
+function castVote(candidateIdx) {
+  if (!state.authenticated || !state.currentVoterID !== false && state.currentVoterID === null) {
+    addLog('warn', 'Authentication required before voting');
+    return;
+  }
+
+  // Fault: if multiple buttons somehow triggered (simulate detection)
+  // Normal flow: single button press
+  state.votes[candidateIdx]++;
+  state.usedIDs.add(state.currentVoterID);
+  state.totalVoters++;
+
+  const vcell = document.getElementById('vcell-' + state.currentVoterID);
+  if (vcell) { vcell.className = 'voter-cell used'; vcell.title = 'Voted: ' + CANDIDATES[candidateIdx].name; }
+
+  // Encoder logic: index → 2-bit (A, B)
+  const A = (candidateIdx >> 1) & 1;
+  const B = candidateIdx & 1;
+  state.lastDecoderState = { A, B };
+
+  addLog('ok', 'Vote cast → ' + CANDIDATES[candidateIdx].name + 
+         ' | Voter ' + state.currentVoterID.toString(2).padStart(6,'0') +
+         ' | Encoder: A=' + A + ' B=' + B);
+
+  // Update displays
+  updateTallyBars();
+  updateVoteCounts();
+  updateDecoderViz(A, B, false);
+  updateLogicDisplay(candidateIdx);
+  updateStatusBar();
+
+  // Reset
+  state.authenticated = false;
+  state.currentVoterID = null;
+  clearInput();
+  disableVoteButtons();
+
+  // Check election complete
+  if (state.totalVoters >= 50) { showWinner(); }
+}
+
+// ===== FAULT DETECTION =====
+function testFault(type) {
+  if (type === 'multipress') {
+    // Simulate two buttons pressed simultaneously
+    triggerFault('MULTI_PRESS', 
+      'FAULT_MULTI=1: Multiple vote buttons pressed simultaneously (V1=1, V3=1). ' +
+      'Logic: V1·V3 = 1 → FAULT. Channel disabled.');
+    addLog('fault', '[FAULT] Multi-press detected: OR gate triggered. Buttons V1∧V3 HIGH simultaneously.');
+  } else if (type === 'dupid') {
+    if (state.usedIDs.size === 0) {
+      addLog('warn', 'Cast a vote first, then test duplicate ID');
+      return;
+    }
+    const usedArr = Array.from(state.usedIDs);
+    const dupID = usedArr[Math.floor(Math.random() * usedArr.length)];
+    state.dupAttempts.add(dupID);
+    const cell = document.getElementById('vcell-' + dupID);
+    if (cell) cell.className = 'voter-cell dup';
+    triggerFault('DUPLICATE_ID',
+      'Comparator match: ID ' + dupID.toString(2).padStart(6,'0') + 
+      ' == stored ID. FAULT_DUP=1. Input channel isolated.');
+    addLog('fault', '[FAULT] Duplicate voter ID: comparator chain flagged ID ' + dupID.toString(2).padStart(6,'0'));
+  } else if (type === 'invalid') {
+    triggerFault('INVALID_ID',
+      'Out-of-range ID detected (> 111111). VALID=0. Input rejected. No vote recorded.');
+    addLog('fault', '[FAULT] Invalid ID: 6-bit overflow. VALID signal LOW. Gate disabled.');
+  }
+}
+
+function triggerFault(type, desc) {
+  state.faultActive = true;
+  state.faultType = type;
+  
+  const alert = document.getElementById('fault-alert');
+  alert.classList.add('show');
+  document.getElementById('fault-title').textContent = 'FAULT DETECTED: ' + type.replace('_',' ');
+  document.getElementById('fault-desc').textContent = desc;
+  
+  document.getElementById('fault-dot').className = 'dot fault';
+  document.getElementById('fault-status').textContent = 'FAULT: ' + type;
+  
+  disableVoteButtons();
+  updateLogicDisplay();
+}
+
+function clearFault() {
+  state.faultActive = false;
+  state.faultType = null;
+  document.getElementById('fault-alert').classList.remove('show');
+  document.getElementById('fault-dot').className = 'dot off';
+  document.getElementById('fault-status').textContent = 'FAULT: NONE';
+  addLog('ok', 'Fault cleared. System reset.');
+  updateLogicDisplay();
+}
+
+function clearFaultSilent() {
+  if (!state.faultActive) return;
+  state.faultActive = false;
+  state.faultType = null;
+  document.getElementById('fault-alert').classList.remove('show');
+  document.getElementById('fault-dot').className = 'dot off';
+  document.getElementById('fault-status').textContent = 'FAULT: NONE';
+}
+
+// ===== UI HELPERS =====
+function enableVoteButtons() {
+  ['c1','c2','c3','c4'].forEach(id => {
+    const btn = document.getElementById('btn-' + id);
+    if (btn) btn.disabled = false;
+  });
+}
+
+function disableVoteButtons() {
+  ['c1','c2','c3','c4'].forEach(id => {
+    const btn = document.getElementById('btn-' + id);
+    if (btn) btn.disabled = true;
+  });
+}
+
+function updateVoteCounts() {
+  state.votes.forEach((v, i) => {
+    const el = document.getElementById('votes-c' + (i+1));
+    if (el) el.textContent = v + (v === 1 ? ' vote' : ' votes');
+  });
+}
+
+function updateStatusBar() {
+  document.getElementById('voter-count').textContent = state.totalVoters;
+  document.getElementById('total-votes').textContent = state.votes.reduce((a,b)=>a+b, 0);
+}
+
+// ===== TALLY BARS =====
+function updateTallyBars() {
+  const maxVotes = Math.max(...state.votes, 1);
+  const colors = [getComputedStyle(document.documentElement).getPropertyValue('--c1'),
+                  getComputedStyle(document.documentElement).getPropertyValue('--c2'),
+                  getComputedStyle(document.documentElement).getPropertyValue('--c3'),
+                  getComputedStyle(document.documentElement).getPropertyValue('--c4')];
+  const hexColors = ['4cc9f0','7b2fff','ff6b35','00ff88'];
+  const container = document.getElementById('tally-bars');
+  container.innerHTML = '';
+  CANDIDATES.forEach((c, i) => {
+    const pct = (state.votes[i] / Math.max(state.votes.reduce((a,b)=>a+b,0), 1) * 100).toFixed(1);
+    const barPct = (state.votes[i] / maxVotes * 100).toFixed(1);
+    container.innerHTML += `
+      <div class="tally-row">
+        <div class="tally-header">
+          <span class="tally-name" style="color:#${hexColors[i]}">${c.name}</span>
+          <span class="tally-count">${state.votes[i]} votes (${pct}%)</span>
+        </div>
+        <div class="tally-bar-bg">
+          <div class="tally-bar-fill" id="bar-${i}" style="width:${barPct}%;background:#${hexColors[i]};box-shadow:0 0 8px #${hexColors[i]}60"></div>
+        </div>
+      </div>`;
+  });
+  updateVoteCounts();
+}
+
+// ===== LOGIC DISPLAY =====
+function updateLogicDisplay(lastCandidate) {
+  const totalVotes = state.votes.reduce((a,b)=>a+b,0);
+  const signals = [
+    { sig: 'SYS_READY', val: !state.faultActive ? 1 : 0 },
+    { sig: 'ID_AUTH', val: state.authenticated ? 1 : 0 },
+    { sig: 'FAULT_MULTI', val: (state.faultType === 'MULTI_PRESS') ? 1 : 0 },
+    { sig: 'FAULT_DUP', val: (state.faultType === 'DUPLICATE_ID') ? 1 : 0 },
+    { sig: 'FAULT_INV', val: (state.faultType === 'INVALID_ID') ? 1 : 0 },
+    { sig: 'CHANNEL_ISO', val: state.faultActive ? 1 : 0 },
+    { sig: 'VALID', val: (state.authenticated && !state.faultActive) ? 1 : 0 },
+    { sig: 'TOTAL_VOTES', val: totalVotes, raw: true },
+    { sig: 'VOTERS_USED', val: state.usedIDs.size, raw: true },
+  ];
+  
+  let html = '';
+  signals.forEach(s => {
+    let cls, disp;
+    if (s.raw) {
+      cls = 'val high';
+      disp = s.val;
+    } else if (s.sig.startsWith('FAULT') || s.sig === 'CHANNEL_ISO') {
+      cls = s.val ? 'val fault-val' : 'val low';
+      disp = s.val ? '1 (ACTIVE)' : '0';
+    } else {
+      cls = s.val ? 'val high' : 'val low';
+      disp = s.val ? '1' : '0';
+    }
+    html += `<div class="logic-line"><span class="sig">${s.sig}</span><span class="${cls}">${disp}</span></div>`;
+  });
+  document.getElementById('logic-signals').innerHTML = html;
+}
+
+// ===== DECODER VIZ =====
+function updateDecoderViz(A, B, fault) {
+  const outputs = [
+    { name: 'C1', active: A===0&&B===0, color: 'c1' },
+    { name: 'C2', active: A===0&&B===1, color: 'c2' },
+    { name: 'C3', active: A===1&&B===0, color: 'c3' },
+    { name: 'C4', active: A===1&&B===1, color: 'c4' },
+  ];
+  
+  const bits = (val, n) => Array.from({length:n}, (_,i) => (val>>(n-1-i))&1);
+  
+  let html = `
+    <div class="decoder-box">INPUT<br>A=${A} B=${B}</div>
+    <div style="color:var(--muted)">→</div>
+    <div class="decoder-box" style="border-color:rgba(0,212,255,0.4)">2×4<br>DECODER</div>
+    <div style="color:var(--muted)">→</div>
+    <div style="display:flex;flex-direction:column;gap:4px">`;
+  
+  outputs.forEach(o => {
+    const active = o.active && !fault;
+    html += `<div style="display:flex;align-items:center;gap:6px">
+      <div style="width:6px;height:6px;border-radius:50%;background:${active?'var(--'+o.color+')':'var(--muted)'};box-shadow:${active?'0 0 6px var(--'+o.color+')':'none'};transition:all 0.3s"></div>
+      <span style="color:${active?'var(--'+o.color+')':'var(--muted)'};font-size:11px;transition:color 0.3s">${o.name} ${active?'HIGH':'LOW'}</span>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('decoder-viz').innerHTML = html;
+}
+
+// ===== TRUTH TABLE =====
+function buildTruthTable() {
+  const tbody = document.getElementById('truth-body');
+  let html = '';
+  // Show key rows of the fault detection truth table
+  const rows = [
+    [0,0,0,1], [0,0,1,0], [0,1,0,0], [1,0,0,0], // single press (valid)
+    [1,1,0,0], [1,0,1,0], [1,0,0,1], [0,1,1,0],  // double press (fault)
+    [0,0,0,0],                                      // no press
+    [1,1,1,1],                                      // all press
+  ];
+  rows.forEach(row => {
+    const [V1,V2,V3,V4] = row;
+    const pressCount = V1+V2+V3+V4;
+    const fault = pressCount > 1 ? 1 : 0;
+    const valid = pressCount === 1 ? 1 : 0;
+    const action = fault ? 'FAULT → Isolate' : (valid ? 'VALID → Count' : 'NO INPUT');
+    const rowClass = fault ? 'fault-row' : (valid ? 'active' : '');
+    html += `<tr class="${rowClass}">
+      <td class="${V1?'one':'zero'}">${V1}</td>
+      <td class="${V2?'one':'zero'}">${V2}</td>
+      <td class="${V3?'one':'zero'}">${V3}</td>
+      <td class="${V4?'one':'zero'}">${V4}</td>
+      <td class="${fault?'one':'zero'}">${fault}</td>
+      <td class="${valid?'one':'zero'}">${valid}</td>
+      <td style="color:${fault?'var(--fault)':valid?'var(--accent2)':'var(--muted)'};font-size:10px">${action}</td>
+    </tr>`;
+  });
+  tbody.innerHTML = html;
+}
+
+// ===== VOTER GRID =====
+function buildVoterGrid() {
+  const grid = document.getElementById('voters-grid');
+  let html = '';
+  for (let i = 0; i < 50; i++) {
+    const bin = i.toString(2).padStart(6,'0');
+    html += `<div class="voter-cell" id="vcell-${i}" title="ID: ${bin} (${i})">${bin.slice(-4)}</div>`;
+  }
+  grid.innerHTML = html;
+}
+
+// ===== TABS =====
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'logic') { updateLogicDisplay(); }
+  if (id === 'truth') { buildTruthTable(); }
+}
+
+// ===== LOGGING =====
+function addLog(type, msg) {
+  const elapsed = Math.floor((Date.now() - state.sessionStart) / 1000);
+  const hh = String(Math.floor(elapsed/3600)).padStart(2,'0');
+  const mm = String(Math.floor((elapsed%3600)/60)).padStart(2,'0');
+  const ss = String(elapsed%60).padStart(2,'0');
+  const timeStr = hh+':'+mm+':'+ss;
+  
+  const log = document.getElementById('session-log');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry ' + type;
+  entry.innerHTML = `<span class="log-time">${timeStr}</span><span class="log-msg">${msg}</span>`;
+  log.insertBefore(entry, log.firstChild.nextSibling || null);
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('session-log').innerHTML = '<div class="log-entry ok"><span class="log-time">00:00:00</span><span class="log-msg">Log cleared.</span></div>';
+}
+
+// ===== WINNER =====
+function showWinner() {
+  const maxVotes = Math.max(...state.votes);
+  const winIdx = state.votes.indexOf(maxVotes);
+  const banner = document.getElementById('winner-banner');
+  document.getElementById('win-name').textContent = CANDIDATES[winIdx].name;
+  document.getElementById('win-votes').textContent = maxVotes + ' votes / ' + state.totalVoters + ' total';
+  banner.classList.add('show');
+  addLog('ok', '🏆 ELECTION COMPLETE. Winner: ' + CANDIDATES[winIdx].name + ' with ' + maxVotes + ' votes.');
+}
+
+// ===== AUTO DEMO =====
+async function runAutoDemo() {
+  addLog('ok', 'Auto-demo started: 10 valid votes...');
+  for (let i = 0; i < 10; i++) {
+    if (state.totalVoters >= 50) break;
+    let id;
+    do { id = Math.floor(Math.random() * 50); } while (state.usedIDs.has(id));
+    state.currentVoterID = id;
+    state.authenticated = true;
+    await sleep(400);
+    const cand = Math.floor(Math.random() * 4);
+    castVote(cand);
+    await sleep(200);
+  }
+  addLog('ok', 'Auto-demo complete.');
+}
+
+async function runFaultDemo() {
+  addLog('warn', 'Fault demo sequence starting...');
+  await sleep(500);
+  testFault('multipress');
+  await sleep(1500);
+  clearFault();
+  await sleep(600);
+  
+  // Cast a valid vote first
+  let id;
+  do { id = Math.floor(Math.random() * 50); } while (state.usedIDs.has(id));
+  state.currentVoterID = id;
+  state.authenticated = true;
+  castVote(0);
+  await sleep(600);
+  
+  testFault('dupid');
+  await sleep(1500);
+  clearFault();
+  await sleep(400);
+  testFault('invalid');
+  await sleep(1500);
+  clearFault();
+  addLog('ok', 'Fault demo complete. All fault types demonstrated.');
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ===== RESET =====
+function resetAll() {
+  state = {
+    inputBuffer: '', authenticated: false, currentVoterID: null,
+    usedIDs: new Set(), dupAttempts: new Set(),
+    votes: [0,0,0,0], totalVoters: 0, faultActive: false, faultType: null,
+    sessionStart: Date.now(), logEntries: [],
+    activeVoteButtons: [false,false,false,false],
+    lastDecoderState: {A:0,B:0}
+  };
+  clearInput();
+  clearFaultSilent();
+  document.getElementById('fault-dot').className = 'dot off';
+  document.getElementById('fault-status').textContent = 'FAULT: NONE';
+  document.getElementById('winner-banner').classList.remove('show');
+  buildVoterGrid();
+  updateTallyBars();
+  updateStatusBar();
+  updateLogicDisplay();
+  updateDecoderViz(0,0,false);
+  document.getElementById('session-log').innerHTML = '<div class="log-entry ok"><span class="log-time">00:00:00</span><span class="log-msg">System reset. New voting session started.</span></div>';
+  addLog('ok', 'System reset complete. All counters cleared.');
+}
+
+// ===== START =====
+init();
+</script>
+</body>
+</html>
